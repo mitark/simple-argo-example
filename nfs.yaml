@@ -1,0 +1,54 @@
+#nfs.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: nfs-server
+  namespace: argo
+spec:
+  selector:
+    role: nfs-server
+  ports:
+    - name: nfs-tcp
+      port: 2049
+      protocol: TCP
+    - name: nfs-udp
+      port: 111
+      protocol: UDP
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nfs-pvc
+  namespace: argo
+spec:
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nfs-server
+  namespace: argo
+  labels:
+    role: nfs-server
+spec:
+    containers:
+    - name: nfs-server
+      image: itsthenetwork/nfs-server-alpine:latest
+      env:
+        - name: SHARED_DIRECTORY
+          value: /exports
+      securityContext:
+        privileged: true
+      args:
+        - /exports
+      volumeMounts:
+        - name: nfs-storage
+          mountPath: /exports
+    volumes:
+      - name: nfs-storage
+        persistentVolumeClaim:
+          claimName: nfs-pvc

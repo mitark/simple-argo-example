@@ -1,0 +1,60 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata:
+  generateName: simple-read-write-
+spec:
+  entrypoint: simple-read-write
+  serviceAccountName: argo-service-account
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: nfs-pvc
+  arguments:
+    parameters:
+      - name: joblist
+        value: '[{"index": 1}, {"index": 2}, {"index": 3}, {"index": 4}, {"index": 5}]'
+
+  templates:
+    - name: simple-read-write
+      inputs:
+        parameters:
+          - name: joblist
+      dag:
+        tasks:
+          - name: write-and-read
+            template: write-and-read-template
+            arguments:
+              parameters:
+                - name: index
+                  value: "{{item.index}}"
+            withParam: "{{inputs.parameters.joblist}}"
+
+    - name: write-and-read-template
+      inputs:
+        parameters:
+          - name: index
+      script:
+        image: alpine:latest
+        command: [sh]
+        volumeMounts:
+          - name: data
+            mountPath: /data
+        source: |
+          echo "Testing writing to NFS"
+          
+          # Imitate occupying the volume by waiting for 30 sec
+          sleep 30
+          echo "Text for testing" >> /data/{{inputs.parameters.index}}test.txt
+          echo "Finished with writing"
+          echo $(ls -al /data)
+
+          sleep 30
+
+          echo "Printing contents of /data/{{inputs.parameters.index}}test.txt to logs"
+          cat /data/{{inputs.parameters.index}}test.txt
+        resources:
+          requests:
+            # Request 1 CPU per job so that the workflow uses multiple nodes
+            cpu: "1"
+          
+
