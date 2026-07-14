@@ -1,6 +1,6 @@
 ## Run the workflow
 
-Create a cluster and connect to it
+Create a cluster and connect to it by installing the kubeconfig to your working directory and setting it as env:
 ```bash
 export KUBECONFIG=$(pwd)/kubeconfig
 ```
